@@ -2,6 +2,7 @@
   <Folder Name="/config/">
     <File Path=".editorconfig" />
     <File Path=".gitignore" />
+    <File Path="README.md" />
   </Folder>
   <Project Path="Audio/Audio.csproj" />
   <Project Path="TestHarness/TestHarness.csproj" />
