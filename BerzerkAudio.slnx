@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/config/">
+    <File Path=".editorconfig" />
+    <File Path=".gitignore" />
+  </Folder>
+  <Project Path="Audio/Audio.csproj" />
+  <Project Path="TestHarness/TestHarness.csproj" />
+</Solution>
