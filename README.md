@@ -1,20 +1,34 @@
 # Berzerk Audio
 
-*Intruder alert! Intruder alert!*
+> **INTRUDER ALERT! INTRUDER ALERT!**
 
-A C# port of the Berzerk audio board. The maze, the robots, and Evil Otto stay in the arcade cabinet. What lives here is the part you hear: the voice that calls you a chicken, and the effects generator that fires, explodes, and hands out an extra life.
+If you spent any time in an arcade in the early '80s, you can probably hear those words in your head right now.
 
-Berzerk (Stern Electronics, 1980) was designed and programmed by Alan McNeil. You run a stick figure through electrified mazes while eight robots try to corner you. Wait too long and Evil Otto, a bouncing smile, comes through the walls after you. The game would have been a sharp shooter either way. The voice is why people still imitate it.
+Released by Stern Electronics in 1980 and designed and programmed by Alan McNeil, *Berzerk* had a pretty simple premise: shoot robots, don't touch the walls, and get the hell out before Evil Otto shows up. But for me, the really interesting part is the sound. There was something wonderfully unsettling about those robots talking trash in that primitive electronic voice.
 
-The robots do not speak sentences. They concatenate a few dozen words burned into a speech ROM, then change the chip's clock so the next robot sounds a little meaner than the last. The shots and explosions are a separate circuit, the same Exidy-derived sound hardware Stern used on the board, played by a tiny bytecode interpreter in the game ROM.
+This project is a C# recreation of the original Berzerk sound hardware. There are no WAV files or prerecorded sound effects. The speech is generated from the original speech ROM, and the sound effects are synthesized using an emulation of the original hardware and the bytecode from the game ROM.
 
-This repository emulates both halves and mixes them the way the board does. A small test harness plays a phrase or an effect, then flips a coin.
+It's pretty remarkable how much character they managed to squeeze out of so little hardware.
+
+## Give it a listen
+
+```bash
+dotnet run --project TestHarness
+```
+
+The test harness randomly plays familiar robot phrases and sound effects, varying the pitch of the speech just as the arcade game did. It uses MonoGame for audio playback at 44.1 kHz (mono). You won't hear the same phrase or effect twice in a row, and it keeps going until you stop it.
+
+The console prints each speech line as the S14001A goes busy and identifies sound effects with an `[FX]` prefix.
+
+## How it works
+
+Berzerk has two separate sound systems: a TSI S14001A speech synthesizer and an Exidy-derived effects circuit. This project emulates both and combines their output.
 
 ## The voice
 
-The vocabulary is short, and every line in the game is built from it.
+One of my favorite things about Berzerk is that the robots have a vocabulary of just 29 words. There are no complete sentences stored in the ROM. The game strings individual words together and varies the speech chip’s clock to give the voices some variety.
 
-| | |
+| Word index | Word |
 | --- | --- |
 | 0 | HELP |
 | 1 | KILL |
@@ -46,7 +60,7 @@ The vocabulary is short, and every line in the game is built from it.
 | 27 | A |
 | 28 | ROBOT |
 
-Those indices are what the Z80 writes. The harness speaks the lines people remember, at a random pitch:
+The Z80 sends these indices to the speech hardware. Put a few of them together and you get some of the most recognizable insults in arcade history:
 
 > INTRUDER ALERT. INTRUDER ALERT.
 >
@@ -56,11 +70,11 @@ Those indices are what the Z80 writes. The harness speaks the lines people remem
 >
 > COINS DETECTED IN POCKET.
 
-The 1982 sequel Frenzy uses the same speech ROM. Word 18 is `INTRUDER`, and the ROM still begins with the bytes this port checks: a 4K image whose first control byte for that word is `0x49` (voiced, sounding, not the last syllable).
+The 1982 sequel *Frenzy* uses the same 4 KB speech ROM. For reference, word 18 (`INTRUDER`) has an initial control byte of `0x49` (voiced, not silent, and not the final syllable), which the port checks.
 
 ## Two circuits on one board
 
-The game reaches the board through I/O ports `$40`–`$47`. `BerzerkAudio` is that window.
+For anyone interested in hooking this up to a Berzerk emulator, `BerzerkAudio` implements the interface to the sound hardware through Z80 I/O ports `$40`–`$47`.
 
 ```
 Z80  ports $40-$47
@@ -73,7 +87,7 @@ Z80  ports $40-$47
                                       bits 7-6 pick the register
 ```
 
-Port `$44` is a packed command. Bits 7–6 select it:
+Port `$44` accepts two types of commands, selected by bits 7–6:
 
 | Bits 7–6 | What the lower bits do |
 | --- | --- |
@@ -81,15 +95,15 @@ Port `$44` is a packed command. Bits 7–6 select it:
 | `01` | Volume in bits 5–3, clock divisor in bits 2–0 |
 | `10`, `11` | Not wired on the VSU-1000 |
 
-A word and its pitch are two writes. The harness does what the game does: set the clock, then latch the word and pulse start. The speech chip holds BUSY until the word finishes. The game watches that bit before it feeds the next word, and so does `SpeechSequencer`.
+Speaking a word takes two writes: one to configure the clock and volume, and another to latch the word and pulse START. The speech chip asserts BUSY until it finishes. `SpeechSequencer` monitors that signal before sending the next word, just as the original game does.
 
-Effects and speech are mixed in `RenderSamples`. Effects are scaled by `0.33`, then the speech DAC is added on top. That gain matches the route into the final mix.
+`RenderSamples` combines the two audio sources, scaling the effects output by `0.33` before adding the speech DAC output to reproduce the board’s mixing gain.
 
-## S14001A
+## Speech synthesis: S14001A
 
-The voice is a Telesensory Systems S14001A. TSI built it for reading aids. Stern put it on the VSU-1000 and pointed a 4K ROM at it. It is a delta modulator with a parameter stream, which is why Berzerk sounds buzzy and urgent rather than like a later LPC chip.
+Interestingly, the Telesensory Systems S14001A was originally developed for reading aids. Stern used it on the VSU-1000 speech board with a 4 KB ROM. Unlike later LPC speech synthesizers, the S14001A uses delta modulation and a parameter stream, giving Berzerk that distinctive raspy voice.
 
-Each word index is a 12-bit pointer into that ROM. The chip fetches it in two nibbles, then walks a control byte and a run of slope data:
+Each word index selects a 12-bit pointer into the ROM. The chip fetches it in two nibbles, then processes a control byte followed by slope data:
 
 | Control bit | Meaning |
 | --- | --- |
@@ -98,35 +112,35 @@ Each word index is a 12-bit pointer into that ROM. The chip fetches it in two ni
 | 5 | Silence. The DAC holds while the length counts down. |
 | 4–0 | Length and repeat. How long this chunk plays, and how many times. |
 
-The DAC itself only has a handful of levels. A small PLA picks an increment of 0, 1, or 3 from the current slope and the previous one, then adds or subtracts. Two-phase registers copy that state the way the silicon does: phase 2 is what the next phase 1, and the DAC, actually hold.
+The DAC has only a handful of output levels. A small PLA determines whether to add or subtract 0, 1, or 3 based on the current and previous slope values. The implementation also models the chip’s two-phase registers, with phase 2 supplying the state for the next phase 1 and the DAC.
 
-Pitch is the clock. A 10 MHz source is divided by 4, then by `(16 - divisor)` and by 8:
+Changing the pitch is simply a matter of changing the clock frequency. The 10 MHz source is divided by 4, then by `(16 - divisor)` and by 8:
 
 ```
 clock = 2.5 MHz / (16 - divisor) / 8
 ```
 
-`divisor` is the three bits from port `$44`. A faster clock hurries the same deltas through the DAC, so the word comes out higher and shorter. Reset writes volume 0 and the slowest clock, the same write the game makes.
+`divisor` is the three bits from port `$44`. A faster clock plays the same speech data more quickly, resulting in a higher-pitched, shorter word. On reset, the port sets the volume to zero and selects the slowest clock, matching the game’s initialization.
 
-## Effects
+## Sound effects: MC6840 and a little bytecode interpreter
 
-Shots, explosions, the death buzz, and the extra-life jingle do not come from the speech chip. They come from an MC6840 and a 128-bit noise shift register, clocked at the NTSC colorburst divided by 4:
+The sound effects are just as interesting as the speech. The original hardware uses an MC6840 programmable timer and a 128-bit noise shift register, clocked at one-quarter of the NTSC colorburst frequency:
 
 ```
 3.579545 MHz / 4
 ```
 
-That is the Exidy sound device. Three timer channels each have a period and a volume of 0–7. Any channel can run from the master clock or from the noise generator. Channel 0 can be muted. The noise source is four 32-bit shift registers; a tap on that stream is what makes the explosions hiss instead of beep.
+The Exidy sound device provides three timer channels, each with a configurable period and a volume from 0–7. Each channel can use either the master clock or the noise generator, and channel 0 can be muted. The noise generator consists of four 32-bit shift registers, providing the noise used in effects such as the robot explosions.
 
-The game does not poke the timer from gameplay code for each zap. An NMI handler runs a bytecode program out of ROM `$33D3`–`$35AE`, once per NMI, and a routine called `C.LOAD` copies a page of phantom registers onto the real chip.
+Here’s the particularly cool part: the original game has its own little sound scripting language. Rather than having gameplay code manipulate the timers directly, an NMI handler interprets bytecode stored at ROM addresses `$33D3`–`$35AE`. A routine called `C.LOAD` then copies the values from a page of phantom registers to the actual hardware. The C# port interprets that same bytecode.
 
-The NMI rate is the video timing. Eight NMIs per frame, a 5 MHz pixel clock, and a 320×262 frame:
+The scripts run at the original NMI rate, derived from the video timing: eight NMIs per frame, a 5 MHz pixel clock, and a 320×262 frame.
 
 ```
 NMI rate = 5_000_000 / (320 * 262) * 8
 ```
 
-`FXSequencer` steps the script on that schedule. Each step executes until opcode `TICK` or `STOP`, then writes the latches.
+`FXSequencer` advances the script at that rate, executing instructions until it reaches `TICK` or `STOP` and then updating the hardware latches. The supported instructions are:
 
 | Opcode | Mnemonic | Effect |
 | --- | --- | --- |
@@ -141,7 +155,7 @@ NMI rate = 5_000_000 / (320 * 262) * 8
 | `14` | fill bytes | Copy a run of bytes |
 | `15` | fill words | Copy a run of words |
 
-The phantom page sits at `$0800`. Timer control lives at `$0878`, the three periods at `$087B`, and the noise-select plus volume bytes at `$0881`. `C.LOAD` writes the MC6840 in the order the hardware requires: timer 2's control with the reset bit set, then the other controls, then the three period latches, then the four effects-latch bytes. The scripts only ever touch that RAM page. Anything else throws.
+The phantom page sits at `$0800`. Timer control lives at `$0878`, the three periods at `$087B`, and the noise-select plus volume bytes at `$0881`. `C.LOAD` writes the MC6840 in the order the hardware requires: timer 2's control with the reset bit set, then the other controls, then the three period latches, then the four effects-latch bytes. The scripts only ever touch that RAM page. The interpreter throws an exception if a script attempts to access memory outside that page.
 
 The five effects, and the ROM address each one starts at:
 
@@ -153,14 +167,20 @@ The five effects, and the ROM address each one starts at:
 | Robot shot | `$34FD` |
 | Extra life | `$354E` |
 
-A rising period inside a loop is a shell climbing in pitch. A timer fed from the shift register is an explosion. The extra-life tune is three channels loaded with intervals and then walked. The bytecode is the original data, so the contours are the ones the cabinet played.
+With a few timer adjustments inside a loop, the game can produce a pitch sweep. Feed a timer from the noise generator and you have the basis of an explosion. The extra-life jingle uses all three channels to play a sequence of musical intervals.
 
-## In this repo
+None of these effects had to be recreated by ear. The original bytecode does the work, which is probably my favorite part of this whole project.
 
-`Audio` is the port: `BerzerkAudio`, `S14001A`, `ExidySound`, and `BerzerkSoundScript`. `TestHarness` is a listener. It renders 44.1 kHz mono through a MonoGame dynamic sound buffer and, after each phrase or effect finishes, picks the next one at random. Phrases and effects are shuffled without an immediate repeat.
+## Project structure
 
-```bash
-dotnet run --project TestHarness
-```
+| Component | Responsibility |
+| --- | --- |
+| `Audio/BerzerkAudio` | Board I/O and audio mixing |
+| `Audio/S14001A` | Speech synthesis and ROM decoding |
+| `Audio/ExidySound` | Timer channels and noise generation |
+| `Audio/BerzerkSoundScript` | Original sound effect bytecode and sequencing |
+| `TestHarness` | Standalone MonoGame audio demonstration |
 
-The harness runs until you stop it. Speech lines are printed as the S14001A goes busy. Effects are printed as `[FX]` when the script starts.
+There is no gameplay implementation here. Just a little piece of 1980 arcade hardware brought back to life in C#.
+
+*CHICKEN. FIGHT LIKE A ROBOT.*
