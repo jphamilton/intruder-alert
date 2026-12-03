@@ -20,6 +20,8 @@ The test harness randomly plays familiar robot phrases and sound effects, varyin
 
 The console prints each speech line as the S14001A goes busy and identifies sound effects with an `[FX]` prefix.
 
+![Terminal](assets/screenshot.png)
+
 ## How it works
 
 Berzerk has two separate sound systems: a TSI S14001A speech synthesizer and an Exidy-derived effects circuit. This project emulates both and combines their output.
