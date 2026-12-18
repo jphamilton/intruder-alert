@@ -5,6 +5,7 @@ namespace TestHarness;
 public class Phrase(BerzerkWord[] phrase, int divisorSelect)
 {
     private readonly (BerzerkWord Word, int DivisorSelect)[] _phrase = [.. phrase.Select(x => (x, divisorSelect))];
+    
     private int _wordIndex = 0;
 
     public bool HasNextWord()
@@ -26,6 +27,76 @@ public class Phrase(BerzerkWord[] phrase, int divisorSelect)
 
 public static class Phrases
 {
+    public static BerzerkWord[] KillTheHumanoid =
+    [
+        BerzerkWord.Kill,
+        BerzerkWord.The,
+        BerzerkWord.Humanoid,
+    ];
+
+    public static BerzerkWord[] IntruderAlert =
+    [
+        BerzerkWord.Intruder,
+        BerzerkWord.Alert,
+        BerzerkWord.Intruder,
+        BerzerkWord.Alert,
+    ];
+
+    public static BerzerkWord[] FightLikeRobot =
+    [
+        BerzerkWord.Chicken,
+        BerzerkWord.Fight,
+        BerzerkWord.Like,
+        BerzerkWord.A,
+        BerzerkWord.Robot,
+    ];
+
+    public static BerzerkWord[] DestroyIntruder =
+    [
+        BerzerkWord.Destroy,
+        BerzerkWord.The,
+        BerzerkWord.Intruder,
+    ];
+
+    public static BerzerkWord[] MustNotEscape =
+    [
+        BerzerkWord.The,
+        BerzerkWord.Humanoid,
+        BerzerkWord.Must,
+        BerzerkWord.Not,
+        BerzerkWord.Escape,
+    ];
+
+    public static BerzerkWord[] ThereIsNoEscape =
+    [
+        BerzerkWord.There,
+        BerzerkWord.Is,
+        BerzerkWord.No,
+        BerzerkWord.Escape,
+    ];
+
+    public static BerzerkWord[] ShootIntruder =
+    [
+        BerzerkWord.Shoot,
+        BerzerkWord.The,
+        BerzerkWord.Intruder,
+    ];
+
+    public static BerzerkWord[] GotTheIntruder =
+    [
+        BerzerkWord.Got,
+        BerzerkWord.The,
+        BerzerkWord.Humanoid,
+    ];
+
+    public static BerzerkWord[] CoinDetected =
+    [
+        BerzerkWord.Coins,
+        BerzerkWord.Detected,
+        BerzerkWord.In,
+        BerzerkWord.Pocket,
+    ];
+
     private static readonly BerzerkWord[][] _phrases;
     private static int _lastPitch = -1;
     private static int _lastPhraseIndex = -1;
@@ -34,8 +105,18 @@ public static class Phrases
     static Phrases()
     {
         // Ensure that the phrases are loaded at startup, so that any errors are caught early.
-        _phrases = Load();
-        
+        _phrases = [
+            KillTheHumanoid,
+            IntruderAlert,
+            FightLikeRobot,
+            DestroyIntruder,
+            MustNotEscape,
+            ThereIsNoEscape,
+            ShootIntruder,
+            GotTheIntruder,
+            CoinDetected,
+        ];
+
         for (int i = 0; i < _phrases.Length; i++)
         {
             _usedPhrases[i] = false;
@@ -71,6 +152,8 @@ public static class Phrases
             index = Random.Shared.Next(_phrases.Length);
         }
 
+        var phrase = _phrases[index];
+
         _lastPhraseIndex = index;
 
         _usedPhrases[index] = true;
@@ -85,95 +168,5 @@ public static class Phrases
         _lastPitch = pitch;
 
         return new Phrase(_phrases[index], pitch);
-    }
-
-    private static BerzerkWord[][] Load()
-    {
-        BerzerkWord[] killTheHumanoid =
-        [
-            BerzerkWord.Kill,
-            BerzerkWord.The,
-            BerzerkWord.Humanoid,
-        ];
-
-        BerzerkWord[] intruderAlert =
-        [
-            BerzerkWord.Intruder,
-            BerzerkWord.Alert,
-            BerzerkWord.Intruder,
-            BerzerkWord.Alert,
-        ];
-
-        BerzerkWord[] fightLikeRobot =
-        [
-            BerzerkWord.Chicken,
-            BerzerkWord.Fight,
-            BerzerkWord.Like,
-            BerzerkWord.A,
-            BerzerkWord.Robot,
-        ];
-
-        BerzerkWord[] destroyIntruder =
-        [
-            BerzerkWord.Destroy,
-            BerzerkWord.The,
-            BerzerkWord.Intruder,
-        ];
-
-        BerzerkWord[] mustNotEscape =
-        [
-            BerzerkWord.The,
-            BerzerkWord.Humanoid,
-            BerzerkWord.Must,
-            BerzerkWord.Not,
-            BerzerkWord.Escape,
-        ];
-
-        BerzerkWord[] thereIsNoEscape =
-        [
-            BerzerkWord.There,
-            BerzerkWord.Is,
-            BerzerkWord.No,
-            BerzerkWord.Escape,
-        ];
-
-        BerzerkWord[] shootIntruder =
-        [
-            BerzerkWord.Shoot,
-            BerzerkWord.The,
-            BerzerkWord.Intruder,
-        ];
-
-        BerzerkWord[] gotIntruder =
-        [
-            BerzerkWord.Got,
-            BerzerkWord.The,
-            BerzerkWord.Humanoid,
-            BerzerkWord.Got,
-            BerzerkWord.The,
-            BerzerkWord.Intruder,
-        ];
-
-        BerzerkWord[] coinDetected =
-        [
-            BerzerkWord.Coins,
-            BerzerkWord.Detected,
-            BerzerkWord.In,
-            BerzerkWord.Pocket,
-        ];
-
-        return
-        [
-            killTheHumanoid,
-            intruderAlert,
-            fightLikeRobot,
-            destroyIntruder,
-            mustNotEscape,
-            thereIsNoEscape,
-            shootIntruder,
-            gotIntruder,
-            coinDetected,
-        ];
-
     }
 }
